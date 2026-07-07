@@ -1,0 +1,113 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id            String       @id @default(uuid())
+  name          String
+  email         String       @unique
+  password      String
+  role          String       // STUDENT, DEPT_HEAD, DEPT_STAFF, DIRECTOR, ADMIN
+  rollNumber    String?      // Only for students
+  departmentId  String?      // For DEPT_HEAD, DEPT_STAFF, and optionally student department
+  semester      String?      // Only for students
+  phone         String?
+  profileImage  String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  department    Department?  @relation("UserDepartment", fields: [departmentId], references: [id], onDelete: Cascade)
+  headOf        Department?  @relation("DeptHead")
+  complaints    Complaint[]  @relation("StudentComplaints")
+  assignedTasks Complaint[]  @relation("AssignedStaff")
+  notifications Notification[]
+  notices       Notice[]
+}
+
+model Department {
+  id          String      @id @default(uuid())
+  name        String      @unique
+  description String?
+  headId      String?     @unique
+  type        String      @default("SUPPORT") // ACADEMIC, SUPPORT
+  status      String      @default("ACTIVE") // ACTIVE, INACTIVE
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  head        User?       @relation("DeptHead", fields: [headId], references: [id], onDelete: SetNull)
+  users       User[]      @relation("UserDepartment")
+  complaints  Complaint[]
+}
+
+model Complaint {
+  id           String              @id @default(uuid())
+  title        String
+  description  String
+  category     String
+  priority     String              // LOW, MEDIUM, HIGH, URGENT
+  status       String              // NEW, ASSIGNED, UNDER_REVIEW, IN_PROGRESS, WAITING_FOR_STUDENT, RESOLVED, CLOSED, REJECTED, ESCALATED
+  studentId    String
+  departmentId String
+  assignedToId String?
+  isEscalated  Boolean             @default(false)
+  dueDate      DateTime?
+  resolvedAt   DateTime?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  student      User                @relation("StudentComplaints", fields: [studentId], references: [id], onDelete: Cascade)
+  department   Department          @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  assignedStaff User?              @relation("AssignedStaff", fields: [assignedToId], references: [id], onDelete: SetNull)
+  timeline     ComplaintTimeline[]
+  feedbacks    Feedback[]
+}
+
+model ComplaintTimeline {
+  id           String    @id @default(uuid())
+  complaintId  String
+  action       String    // CREATED, ASSIGNED_DEPT, ASSIGNED_STAFF, STATUS_UPDATE, REMARK, REOPENED, RESOLVED, CLOSED, ESCALATED
+  performedBy  String    // Name or Role of the performer
+  remarks      String?
+  attachment   String?
+  createdAt    DateTime  @default(now())
+
+  complaint    Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String
+  message   String
+  type      String   // COMPLAINT_SUBMITTED, COMPLAINT_ASSIGNED, STATUS_UPDATED, NOTICE_PUBLISHED, ESCALATED, etc.
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Notice {
+  id          String   @id @default(uuid())
+  title       String
+  description String
+  attachment  String?
+  publishedById String
+  createdAt   DateTime @default(now())
+
+  publishedBy User     @relation(fields: [publishedById], references: [id], onDelete: Cascade)
+}
+
+model Feedback {
+  id          String   @id @default(uuid())
+  complaintId String
+  rating      Int      // 1 to 5
+  comment     String?
+  createdAt   DateTime @default(now())
+
+  complaint   Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+}
